@@ -1,0 +1,72 @@
+# dnsbomb-lab/docker-compose.yml
+version: "3.9"
+
+networks:
+  dnsbomb-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+services:
+
+  # ─────────────────────────────────────────────
+  # REFLECTOR — Unbound recursive resolver
+  # Deliberately misconfigured with long timeout,
+  # high query limit, and large EDNS0 to maximise
+  # the DNSBOMB amplification factor.
+  # ─────────────────────────────────────────────
+  reflector:
+    build: ./reflector
+    container_name: dnsbomb-reflector
+    hostname: reflector
+    networks:
+      dnsbomb-net:
+        ipv4_address: 172.30.0.3
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv4.ip_forward=1
+      - net.ipv4.conf.all.rp_filter=0
+      - net.ipv4.conf.default.rp_filter=0
+    # Expose DNS port only on internal network
+    ports: []
+
+  # ─────────────────────────────────────────────
+  # ATTACKER — Kali-based Python/Scapy tooling
+  # ─────────────────────────────────────────────
+  attacker:
+    build: ./attacker
+    container_name: dnsbomb-attacker
+    hostname: attacker
+    networks:
+      dnsbomb-net:
+        ipv4_address: 172.30.0.2
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW          # Required for Scapy raw socket / IP spoofing
+    sysctls:
+      - net.ipv4.conf.all.rp_filter=0
+      - net.ipv4.conf.default.rp_filter=0
+    depends_on:
+      - reflector
+      - target
+    # Keep alive so we can exec into it
+    command: ["tail", "-f", "/dev/null"]
+
+  # ─────────────────────────────────────────────
+  # TARGET — Alpine victim measuring pulse traffic
+  # ─────────────────────────────────────────────
+  target:
+    build: ./target
+    container_name: dnsbomb-target
+    hostname: target
+    networks:
+      dnsbomb-net:
+        ipv4_address: 172.30.0.4
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv4.conf.all.rp_filter=0
+      - net.ipv4.conf.default.rp_filter=0
+    command: ["/bin/sh", "/monitor.sh"]
