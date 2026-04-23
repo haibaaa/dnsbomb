@@ -12,9 +12,6 @@ services:
 
   # ─────────────────────────────────────────────
   # REFLECTOR — Unbound recursive resolver
-  # Deliberately misconfigured with long timeout,
-  # high query limit, and large EDNS0 to maximise
-  # the DNSBOMB amplification factor.
   # ─────────────────────────────────────────────
   reflector:
     build: ./reflector
@@ -29,11 +26,10 @@ services:
       - net.ipv4.ip_forward=1
       - net.ipv4.conf.all.rp_filter=0
       - net.ipv4.conf.default.rp_filter=0
-    # Expose DNS port only on internal network
     ports: []
 
   # ─────────────────────────────────────────────
-  # ATTACKER — Kali-based Python/Scapy tooling
+  # ATTACKER — Python/Scapy tooling
   # ─────────────────────────────────────────────
   attacker:
     build: ./attacker
@@ -44,14 +40,13 @@ services:
         ipv4_address: 172.30.0.2
     cap_add:
       - NET_ADMIN
-      - NET_RAW          # Required for Scapy raw socket / IP spoofing
+      - NET_RAW
     sysctls:
       - net.ipv4.conf.all.rp_filter=0
       - net.ipv4.conf.default.rp_filter=0
     depends_on:
       - reflector
       - target
-    # Keep alive so we can exec into it
     command: ["tail", "-f", "/dev/null"]
 
   # ─────────────────────────────────────────────

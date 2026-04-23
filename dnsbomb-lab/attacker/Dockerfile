@@ -13,7 +13,6 @@ RUN apt-get update && apt-get install -y \
     --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
-# Install dnspython using pip. Debian trixie requires --break-system-packages or using a venv.
 RUN pip3 install dnspython --break-system-packages
 
 COPY dnsbomb.py /usr/local/bin/dnsbomb.py
